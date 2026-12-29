@@ -5,12 +5,32 @@
   "description": "A zero-backend open-source JavaScript library and interactive browser playground that scans any static HTML webpage, extracts structured facts and read/write actions, and transforms it into a conforming open agentic web node.",
   "author": {
     "name": "Gouri Tuppad",
-    "github": "https://github.com/Gouri-tuppad/page2agent"
+    "github": "https://github.com/Gauri0511/page2agent"
   },
-  "repository": "https://github.com/Gouri-tuppad/page2agent",
+  "repository": "https://github.com/Gauri0511/page2agent",
   "license": "MIT",
   "entrypoint": "./index.html",
-  "network": "./page2agent.network.json",
+  "networks": [
+    {
+      "name": "page2agent_studio_agent",
+      "front_man": "page_agent",
+      "hocon": "./page2agent.network.json"
+    }
+  ],
+  "llm_router": {
+    "mode": "byok",
+    "default": "local-dom-matcher",
+    "supported_providers": [
+      "google-gemini",
+      "mozilla-otari",
+      "openai-compatible"
+    ]
+  },
+  "peer_policy": {
+    "mode": "consent_required",
+    "allowed_peers": [],
+    "note": "Warn and ask visitor confirmation before contacting any external peer agent."
+  },
   "runtime": {
     "type": "browser",
     "path": "./runtime/",
