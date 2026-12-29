@@ -32,7 +32,6 @@
       position: relative;
     }
 
-    /* Animated Ambient Aurora Background */
     .bg-aurora {
       position: fixed;
       inset: 0;
@@ -62,7 +61,6 @@
 
     header, .pipeline, main { position: relative; z-index: 1; }
 
-    /* Glass Header */
     header {
       display: flex;
       flex-wrap: wrap;
@@ -134,7 +132,6 @@
       100% { background-position: 0% 50%; }
     }
 
-    /* Animated Live Pipeline Bar */
     .pipeline {
       max-width: 1440px;
       width: 100%;
@@ -166,7 +163,6 @@
     }
     .pipe-arrow { color: rgba(56, 189, 248, 0.45); font-size: 0.85rem; }
 
-    /* Main Grid */
     main {
       display: grid;
       grid-template-columns: 1.25fr 0.95fr;
@@ -212,7 +208,6 @@
     .window-dots span:nth-child(2) { background: #fbbf24; }
     .window-dots span:nth-child(3) { background: #34d399; }
 
-    /* Dark Matching Webpage Stage */
     .stage-wrap {
       position: relative;
       padding: 32px;
@@ -267,7 +262,6 @@
     }
     .stage-wrap button:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(14, 165, 233, 0.45); }
 
-    /* Laser X-Ray sweep */
     .scan-line {
       position: absolute;
       left: 0; right: 0; height: 3px;
@@ -338,7 +332,6 @@
       100% { transform: scale(1); opacity: 1; }
     }
 
-    /* Tabs & Drawer */
     .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
     .tab-btn {
       background: transparent;
@@ -362,7 +355,7 @@
       flex-direction: column;
       gap: 12px;
       overflow-y: auto;
-      max-height: 460px;
+      max-height: 480px;
     }
     pre {
       background: #040812;
@@ -391,7 +384,6 @@
     }
     textarea.code-editor:focus { border-color: var(--cyan); }
 
-    /* Form Controls for BYO API Key Drawer */
     .field-group { display: flex; flex-direction: column; gap: 6px; }
     .field-group label { font-size: 0.76rem; color: var(--muted); letter-spacing: 0.04em; }
     .field-group input, .field-group select {
@@ -417,6 +409,25 @@
       border-radius: 10px;
     }
 
+    .quick-key-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .quick-key-bar input {
+      flex: 1;
+      background: #040812;
+      border: 1px solid var(--border-soft);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.76rem;
+      outline: none;
+    }
+    .quick-key-bar input:focus {
+      border-color: var(--cyan);
+    }
+
     .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .chip {
       font-size: 0.74rem;
@@ -428,7 +439,6 @@
     .chip.read { color: var(--cyan); border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1); }
     .chip.write { color: var(--amber); border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.12); }
 
-    /* Animated Chat Bubbles */
     .chat-box { display: flex; flex-direction: column; gap: 10px; flex: 1; overflow-y: auto; padding-right: 4px; }
     .msg {
       padding: 11px 15px;
@@ -503,7 +513,6 @@
     </div>
   </header>
 
-  <!-- Animated Pipeline Indicator -->
   <div class="pipeline">
     <div class="pipe-node" id="node-dom">1. HTML DOM</div>
     <span class="pipe-arrow">➜</span>
@@ -515,7 +524,6 @@
   </div>
 
   <main>
-    <!-- Live Webpage Stage -->
     <section class="panel">
       <div class="panel-header">
         <div style="display:flex;align-items:center;">
@@ -530,7 +538,6 @@
       </div>
     </section>
 
-    <!-- Right Glass Drawer -->
     <section class="panel">
       <div class="panel-header">
         <div class="tabs">
@@ -545,8 +552,9 @@
 
       <!-- Tab: Live Agent Chat -->
       <div class="drawer-body" id="tab-chat">
-        <div class="chat-box" id="chatBox">
-          <div class="msg agent">Click <strong>⚡ Agentify Page</strong> above to fire the X-Ray scanner, extract facts &amp; actions, and wake this page up as an autonomous agent.</div>
+        <div class="chat-box" id="chatBox"></div>
+        <div class="quick-key-bar">
+          <input id="quickKeyInput" type="password" name="api_key" autocomplete="off" placeholder="Optional Gemini API key (BYOK · stored locally)" />
         </div>
         <div class="chat-input">
           <input id="userPrompt" type="text" placeholder="Ask the webpage agent (e.g. What items are available?)" />
@@ -661,8 +669,8 @@
     const customHtmlInput = document.getElementById("customHtmlInput");
     const applyHtmlBtn = document.getElementById("applyHtmlBtn");
     const modeBadge = document.getElementById("modeBadge");
+    const quickKeyInput = document.getElementById("quickKeyInput");
 
-    // Keys UI
     const providerSelect = document.getElementById("providerSelect");
     const geminiKeyGroup = document.getElementById("geminiKeyGroup");
     const geminiKeyInput = document.getElementById("geminiKeyInput");
@@ -682,7 +690,6 @@
 
     let latestAgent = null;
 
-    // --- Tab Switching ---
     const TAB_IDS = ["chat", "html", "json", "tools", "keys"];
     function switchTab(target) {
       document.querySelectorAll(".tab-btn").forEach((b) => {
@@ -696,11 +703,11 @@
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
-    // --- BYO API Key Persistence ---
     function loadSettings() {
       const saved = JSON.parse(localStorage.getItem("page2agent_llm_config") || "{}");
       providerSelect.value = saved.provider || "local";
       geminiKeyInput.value = saved.geminiKey || "";
+      quickKeyInput.value = saved.geminiKey || "";
       otariUrlInput.value = saved.otariUrl || "";
       otariModelInput.value = saved.otariModel || "gpt-4o-mini";
       otariKeyInput.value = saved.otariKey || "";
@@ -726,11 +733,25 @@
       modeBadge.innerHTML = `<span class="status-dot"></span>${label}`;
     }
 
+    quickKeyInput.addEventListener("input", () => {
+      const key = quickKeyInput.value.trim();
+      geminiKeyInput.value = key;
+      const cfg = getConfig();
+      cfg.geminiKey = key;
+      cfg.provider = key ? "gemini" : "local";
+      providerSelect.value = cfg.provider;
+      localStorage.setItem("page2agent_llm_config", JSON.stringify(cfg));
+      toggleProviderFields();
+      updateModeBadge();
+    });
+
     providerSelect.addEventListener("change", toggleProviderFields);
     saveKeysBtn.addEventListener("click", () => {
+      const key = geminiKeyInput.value.trim();
+      quickKeyInput.value = key;
       const cfg = {
         provider: providerSelect.value,
-        geminiKey: geminiKeyInput.value.trim(),
+        geminiKey: key,
         otariUrl: otariUrlInput.value.trim(),
         otariModel: otariModelInput.value.trim() || "gpt-4o-mini",
         otariKey: otariKeyInput.value.trim()
@@ -746,7 +767,6 @@
     });
     loadSettings();
 
-    // --- Pipeline & Preset Logic ---
     function resetPipeline() { pipeNodes.forEach((n) => n.classList.remove("active")); }
     function animatePipeline() {
       resetPipeline();
@@ -761,19 +781,6 @@
       resetPipeline();
       latestAgent = null;
     }
-
-    loadHtml(PRESETS.books);
-    presetSelect.value = "books";
-    runAgentify();
-
-    presetSelect.addEventListener("change", (e) => {
-      const key = e.target.value;
-      if (key === "custom") {
-        switchTab("html");
-      } else {
-        loadHtml(PRESETS[key]);
-      }
-    });
 
     function runAgentify() {
       stage.classList.remove("scanning");
@@ -799,6 +806,20 @@
       appendMsg("agent", `I've transformed <strong>${latestAgent.title}</strong> into an active agent. Ask me about anything on the page, or try triggering <em>${latestAgent.actions[0]?.label || "an action"}</em>.`);
     }
 
+    loadHtml(PRESETS.books);
+    presetSelect.value = "books";
+    runAgentify();
+
+    presetSelect.addEventListener("change", (e) => {
+      const key = e.target.value;
+      if (key === "custom") {
+        switchTab("html");
+      } else {
+        loadHtml(PRESETS[key]);
+        runAgentify();
+      }
+    });
+
     agentifyBtn.addEventListener("click", runAgentify);
 
     applyHtmlBtn.addEventListener("click", () => {
@@ -810,7 +831,6 @@
       switchTab("chat");
     });
 
-    // --- Chat & LLM Execution ---
     function appendMsg(role, html) {
       const div = document.createElement("div");
       div.className = `msg ${role}`;
@@ -823,9 +843,10 @@
       const cfg = getConfig();
       const systemPrompt = agent.network.tools[0].instructions;
 
-      if (cfg.provider === "gemini" && cfg.geminiKey) {
+      const activeKey = quickKeyInput.value.trim() || cfg.geminiKey;
+      if ((cfg.provider === "gemini" && activeKey) || activeKey) {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(activeKey)}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -860,10 +881,8 @@
         return data.choices?.[0]?.message?.content || "No response from endpoint.";
       }
 
-      // Built-in smarter local DOM matcher fallback
       const qLower = question.toLowerCase();
 
-      // 1. Check write actions first
       const matchedAction = agent.actions.find((a) =>
         qLower.includes(a.label.toLowerCase().split(" ")[0])
       );
@@ -871,7 +890,6 @@
         return `I detected the write action <strong>${matchedAction.label}</strong> (<code>${matchedAction.name}</code>). Because it modifies state, I require your confirmation before executing.`;
       }
 
-      // 2. If asking about menu / items / books / prices / costs / list, return table OR list items
       if (/menu|item|book|price|cost|list|available|sell|offer|serve|library/.test(qLower)) {
         const tableFact = agent.facts.find((f) => f.tag === "table");
         if (tableFact) {
@@ -886,7 +904,6 @@
         }
       }
 
-      // 3. Stemmed keyword match (prefer body facts over the heading)
       const words = qLower
         .split(/\s+/)
         .filter((w) => w.length > 2)
@@ -910,8 +927,7 @@
       appendMsg("user", q);
       userPrompt.value = "";
       if (!latestAgent) {
-        appendMsg("agent", "Click <strong>⚡ Agentify Page</strong> first so I can scan the DOM.");
-        return;
+        runAgentify();
       }
 
       const thinking = document.createElement("div");

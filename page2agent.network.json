@@ -3,6 +3,18 @@
     "name": "page2agent_studio_agent",
     "description": "Autonomous agent representing the page2agent.js X-Ray Studio playground."
   },
+  "site_actions": [
+    {
+      "name": "extract_page_facts",
+      "description": "Extracts structured facts and actions from the current webpage DOM.",
+      "type": "read"
+    },
+    {
+      "name": "query_page_items",
+      "description": "Searches extracted items, menus, or book lists from the current webpage.",
+      "type": "read"
+    }
+  ],
   "tools": [
     {
       "name": "page_agent",
