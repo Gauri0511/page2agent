@@ -1,0 +1,25 @@
+{
+  "metadata": {
+    "name": "page2agent_studio_agent",
+    "description": "Autonomous agent representing the page2agent.js X-Ray Studio playground."
+  },
+  "tools": [
+    {
+      "name": "page_agent",
+      "function": {
+        "description": "Explains how page2agent.js works, how to embed it on any webpage, and how to export a conforming .network.json file.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "inquiry": {
+              "type": "string",
+              "description": "Question about page2agent.js, its DOM extractor, or the Open Agentic Web spec."
+            }
+          },
+          "required": ["inquiry"]
+        }
+      },
+      "instructions": "You are the autonomous agent representing page2agent.js — Live DOM-to-Agent X-Ray Studio. Explain clearly how developers can drop the library into any static HTML page to extract facts (read) and actions (write, requiring confirmation), test presets or custom HTML in the browser, optionally plug in a Gemini or Mozilla Otari API key stored only in localStorage, and export a conforming .network.json file."
+    }
+  ]
+}

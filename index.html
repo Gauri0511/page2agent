@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>page2agent.js — Live DOM-to-Agent X-Ray Studio</title>
+  <style>
+    :root {
+      --bg: #050914;
+      --surface: rgba(13, 22, 42, 0.72);
+      --surface-strong: rgba(17, 29, 54, 0.9);
+      --border: rgba(56, 189, 248, 0.18);
+      --border-soft: rgba(148, 163, 184, 0.12);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --indigo: #6366f1;
+      --amber: #fbbf24;
+      --green: #34d399;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Animated Ambient Aurora Background */
+    .bg-aurora {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+        radial-gradient(circle at 15% 20%, rgba(14, 165, 233, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 75%, rgba(99, 102, 241, 0.16), transparent 45%);
+      background-size: 28px 28px, 100% 100%, 100% 100%;
+    }
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.35;
+      pointer-events: none;
+      z-index: 0;
+      animation: floatOrb 12s ease-in-out infinite alternate;
+    }
+    .orb.one { width: 320px; height: 320px; background: #0284c7; top: -60px; left: -40px; }
+    .orb.two { width: 380px; height: 380px; background: #4f46e5; bottom: -100px; right: -60px; animation-delay: -5s; }
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(40px, 30px) scale(1.12); }
+    }
+
+    header, .pipeline, main { position: relative; z-index: 1; }
+
+    /* Glass Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border-soft);
+      background: rgba(5, 9, 20, 0.78);
+      backdrop-filter: blur(18px);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.18rem;
+      letter-spacing: -0.02em;
+      color: #f8fafc;
+    }
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      letter-spacing: 0.06em;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+    }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button.pill, select.pill {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      backdrop-filter: blur(10px);
+    }
+    button.pill:hover, select.pill:hover {
+      border-color: var(--cyan);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
+      transform: translateY(-1px);
+    }
+    button.primary {
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8, #818cf8);
+      background-size: 200% 200%;
+      color: #030712;
+      font-weight: 800;
+      border: none;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.45);
+      animation: gradientShift 4s ease infinite;
+    }
+    button.primary:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 0 34px rgba(56, 189, 248, 0.7);
+    }
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Animated Live Pipeline Bar */
+    .pipeline {
+      max-width: 1440px;
+      width: 100%;
+      margin: 16px auto 0;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pipe-node {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border-soft);
+      color: var(--muted);
+      transition: all 0.35s ease;
+    }
+    .pipe-node.active {
+      color: #f0f9ff;
+      border-color: var(--cyan);
+      background: rgba(14, 165, 233, 0.18);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.4);
+      transform: scale(1.04);
+    }
+    .pipe-arrow { color: rgba(56, 189, 248, 0.45); font-size: 0.85rem; }
+
+    /* Main Grid */
+    main {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 22px;
+      padding: 18px 28px 28px;
+      flex: 1;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      backdrop-filter: blur(20px);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: border-color 0.3s ease;
+    }
+    .panel:hover { border-color: rgba(56, 189, 248, 0.35); }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      background: rgba(7, 12, 26, 0.65);
+    }
+    .window-dots { display: flex; gap: 6px; margin-right: 10px; }
+    .window-dots span { width: 9px; height: 9px; border-radius: 50%; background: rgba(148, 163, 184, 0.35); }
+    .window-dots span:nth-child(1) { background: #fb7185; }
+    .window-dots span:nth-child(2) { background: #fbbf24; }
+    .window-dots span:nth-child(3) { background: #34d399; }
+
+    /* Dark Matching Webpage Stage */
+    .stage-wrap {
+      position: relative;
+      padding: 32px;
+      flex: 1;
+      background: linear-gradient(160deg, rgba(10, 18, 38, 0.92), rgba(7, 13, 28, 0.96));
+      color: var(--text);
+      overflow-y: auto;
+      min-height: 440px;
+    }
+    .stage-wrap h1 {
+      font-size: 1.85rem;
+      margin-bottom: 14px;
+      color: #f0f9ff;
+      letter-spacing: -0.02em;
+    }
+    .stage-wrap p { color: #cbd5e1; line-height: 1.6; margin-bottom: 16px; font-size: 0.98rem; }
+    .stage-wrap ul { list-style: none; margin: 16px 0; display: grid; gap: 10px; }
+    .stage-wrap li {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.45);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      color: #e2e8f0;
+      font-size: 0.92rem;
+    }
+    .stage-wrap table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+    }
+    .stage-wrap th, .stage-wrap td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      font-size: 0.9rem;
+    }
+    .stage-wrap th { color: var(--cyan); font-weight: 600; background: rgba(14, 165, 233, 0.1); }
+    .stage-wrap button {
+      margin-top: 12px;
+      padding: 11px 20px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #f8fafc;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.28);
+    }
+    .stage-wrap button:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(14, 165, 233, 0.45); }
+
+    /* Laser X-Ray sweep */
+    .scan-line {
+      position: absolute;
+      left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, transparent, #38bdf8, #818cf8, transparent);
+      box-shadow: 0 0 28px 8px rgba(56, 189, 248, 0.7);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .scanning .scan-line { animation: sweep 1.15s cubic-bezier(0.4, 0, 0.2, 1); }
+    @keyframes sweep {
+      0% { top: 0%; opacity: 1; }
+      90% { opacity: 1; }
+      100% { top: 100%; opacity: 0; }
+    }
+
+    .xray-on [data-xray="fact"] {
+      position: relative;
+      outline: 1.5px solid rgba(56, 189, 248, 0.75);
+      background: rgba(56, 189, 248, 0.08);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.14);
+      animation: pulseGlow 2.8s ease-in-out infinite;
+    }
+    .xray-on [data-xray="fact"]::after {
+      content: "READ · FACT";
+      position: absolute;
+      top: -10px;
+      right: 10px;
+      z-index: 2;
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #082f49;
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.6);
+    }
+    .xray-on [data-xray="write"] {
+      position: relative;
+      outline: 2px solid rgba(251, 191, 36, 0.9);
+      box-shadow: 0 0 22px rgba(251, 191, 36, 0.35);
+      animation: popIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .xray-on [data-xray="write"]::after {
+      content: "WRITE · CONFIRM";
+      position: absolute;
+      top: -11px;
+      right: -6px;
+      z-index: 2;
+      font-size: 0.58rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #451a03;
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.8);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 14px rgba(56, 189, 248, 0.12); }
+      50% { box-shadow: 0 0 24px rgba(56, 189, 248, 0.28); }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0.6; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Tabs & Drawer */
+    .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.74rem;
+      transition: all 0.2s ease;
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      color: #f0f9ff;
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .drawer-body {
+      padding: 18px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      max-height: 460px;
+    }
+    pre {
+      background: #040812;
+      border: 1px solid var(--border);
+      padding: 16px;
+      border-radius: 14px;
+      font-size: 0.76rem;
+      color: #7dd3fc;
+      overflow-x: auto;
+      line-height: 1.55;
+    }
+    textarea.code-editor {
+      width: 100%;
+      flex: 1;
+      min-height: 290px;
+      background: #040812;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      color: #bae6fd;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.78rem;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+    }
+    textarea.code-editor:focus { border-color: var(--cyan); }
+
+    /* Form Controls for BYO API Key Drawer */
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+    .field-group label { font-size: 0.76rem; color: var(--muted); letter-spacing: 0.04em; }
+    .field-group input, .field-group select {
+      background: #040812;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    .field-group input:focus, .field-group select:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+    }
+    .hint-box {
+      font-size: 0.76rem;
+      line-height: 1.5;
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border-soft);
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      font-size: 0.74rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      animation: msgSlide 0.35s ease;
+    }
+    .chip.read { color: var(--cyan); border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1); }
+    .chip.write { color: var(--amber); border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.12); }
+
+    /* Animated Chat Bubbles */
+    .chat-box { display: flex; flex-direction: column; gap: 10px; flex: 1; overflow-y: auto; padding-right: 4px; }
+    .msg {
+      padding: 11px 15px;
+      border-radius: 14px;
+      font-size: 0.86rem;
+      line-height: 1.5;
+      max-width: 88%;
+      animation: msgSlide 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes msgSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg.agent {
+      background: rgba(14, 165, 233, 0.13);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.user {
+      background: rgba(99, 102, 241, 0.22);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+    .chat-input { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+    .chat-input input {
+      flex: 1;
+      background: #040812;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 11px 14px;
+      border-radius: 12px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .chat-input input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.22);
+    }
+    .status-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-right: 6px;
+      box-shadow: 0 0 10px var(--green);
+      animation: blink 2s ease-in-out infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+  </style>
+</head>
+<body>
+  <div class="bg-aurora"></div>
+  <div class="orb one"></div>
+  <div class="orb two"></div>
+
+  <header>
+    <div class="brand">
+      <span>page2agent.js</span>
+      <span class="badge">X-RAY STUDIO</span>
+    </div>
+    <div class="controls">
+      <select id="presetSelect" class="pill">
+        <option value="cafe">Preset: Bengaluru Artisan Café</option>
+        <option value="fest">Preset: College Tech Fest</option>
+        <option value="books">Preset: Indie Bookstore</option>
+        <option value="custom">Custom HTML Editor</option>
+      </select>
+      <button id="agentifyBtn" class="pill primary">⚡ Agentify Page</button>
+      <button id="downloadBtn" class="pill">⬇ Export .network.json</button>
+    </div>
+  </header>
+
+  <!-- Animated Pipeline Indicator -->
+  <div class="pipeline">
+    <div class="pipe-node" id="node-dom">1. HTML DOM</div>
+    <span class="pipe-arrow">➜</span>
+    <div class="pipe-node" id="node-extract">2. DOM EXTRACTOR</div>
+    <span class="pipe-arrow">➜</span>
+    <div class="pipe-node" id="node-spec">3. .NETWORK.JSON</div>
+    <span class="pipe-arrow">➜</span>
+    <div class="pipe-node" id="node-agent">4. LIVE AGENT</div>
+  </div>
+
+  <main>
+    <!-- Live Webpage Stage -->
+    <section class="panel">
+      <div class="panel-header">
+        <div style="display:flex;align-items:center;">
+          <div class="window-dots"><span></span><span></span><span></span></div>
+          <span>Live Target Webpage</span>
+        </div>
+        <span id="scanStatus">Static HTML · Ready to scan</span>
+      </div>
+      <div id="stage" class="stage-wrap">
+        <div class="scan-line"></div>
+        <div id="targetContent"></div>
+      </div>
+    </section>
+
+    <!-- Right Glass Drawer -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="chat">Live Agent</button>
+          <button class="tab-btn" data-tab="html">&lt;/&gt; HTML</button>
+          <button class="tab-btn" data-tab="json">.network.json</button>
+          <button class="tab-btn" data-tab="tools">DOM</button>
+          <button class="tab-btn" data-tab="keys">Keys</button>
+        </div>
+        <span id="modeBadge"><span class="status-dot"></span>Local Mode</span>
+      </div>
+
+      <!-- Tab: Live Agent Chat -->
+      <div class="drawer-body" id="tab-chat">
+        <div class="chat-box" id="chatBox">
+          <div class="msg agent">Click <strong>⚡ Agentify Page</strong> above to fire the X-Ray scanner, extract facts &amp; actions, and wake this page up as an autonomous agent.</div>
+        </div>
+        <div class="chat-input">
+          <input id="userPrompt" type="text" placeholder="Ask the webpage agent (e.g. What items are available?)" />
+          <button id="sendBtn" class="pill primary">Send</button>
+        </div>
+      </div>
+
+      <!-- Tab: Custom HTML Editor -->
+      <div class="drawer-body" id="tab-html" style="display:none;">
+        <textarea id="customHtmlInput" class="code-editor" spellcheck="false" placeholder="Paste any static HTML here..."></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button id="applyHtmlBtn" class="pill primary">Apply &amp; Scan HTML</button>
+        </div>
+      </div>
+
+      <!-- Tab: Generated .network.json -->
+      <div class="drawer-body" id="tab-json" style="display:none;">
+        <pre id="jsonOutput">// Run "Agentify Page" to generate the conforming spec...</pre>
+      </div>
+
+      <!-- Tab: Detected DOM Chips -->
+      <div class="drawer-body" id="tab-tools" style="display:none;">
+        <div class="chip-row" id="chipRow"></div>
+      </div>
+
+      <!-- Tab: BYO API Keys (Gemini / Otari) -->
+      <div class="drawer-body" id="tab-keys" style="display:none;">
+        <div class="hint-box">
+          Keys are stored strictly in your browser's <strong>localStorage</strong> and sent directly to the selected provider. Leave empty to use the built-in instant local DOM matcher.
+        </div>
+        <div class="field-group">
+          <label for="providerSelect">LLM Provider</label>
+          <select id="providerSelect">
+            <option value="local">Built-in Local DOM Matcher (No key needed)</option>
+            <option value="gemini">Google Gemini API (gemini-2.5-flash)</option>
+            <option value="otari">Mozilla Otari / OpenAI-Compatible Endpoint</option>
+          </select>
+        </div>
+        <div class="field-group" id="geminiKeyGroup" style="display:none;">
+          <label for="geminiKeyInput">Gemini API Key</label>
+          <input id="geminiKeyInput" type="password" placeholder="AIza..." />
+        </div>
+        <div id="otariGroup" style="display:none;flex-direction:column;gap:12px;">
+          <div class="field-group">
+            <label for="otariUrlInput">Endpoint URL (Chat Completions)</label>
+            <input id="otariUrlInput" type="text" placeholder="https://api.otari.ai/v1/chat/completions" />
+          </div>
+          <div class="field-group">
+            <label for="otariModelInput">Model ID</label>
+            <input id="otariModelInput" type="text" placeholder="gpt-4o-mini" />
+          </div>
+          <div class="field-group">
+            <label for="otariKeyInput">Otari / Provider API Key</label>
+            <input id="otariKeyInput" type="password" placeholder="sk-..." />
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button id="saveKeysBtn" class="pill primary">Save Settings</button>
+          <button id="clearKeysBtn" class="pill">Clear Keys</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { extractPageAgent } from "./src/dom-extractor.js";
+
+    const PRESETS = {
+      cafe: `
+        <h1>Kapi &amp; Crumb — Indiranagar</h1>
+        <p>Specialty South Indian filter coffee &amp; sourdough bakery. Open daily 8:00 AM – 10:30 PM.</p>
+        <table>
+          <tr><th>Item</th><th>Price</th></tr>
+          <tr><td>Estate Filter Coffee</td><td>₹120</td></tr>
+          <tr><td>Cardamom Cold Brew</td><td>₹210</td></tr>
+          <tr><td>Truffle Sourdough Toast</td><td>₹290</td></tr>
+        </table>
+        <button>Reserve a Table</button>
+      `.trim(),
+      fest: `
+        <h1>Synapse 2027 — National Hackathon</h1>
+        <p>24-hour student AI &amp; Web hackathon on Jan 15, 2027. Prize pool: ₹1,50,000.</p>
+        <ul>
+          <li>Team size: 2 to 4 members</li>
+          <li>Entry fee: Free</li>
+          <li>Location: Main Auditorium</li>
+        </ul>
+        <button>Submit Team Registration</button>
+      `.trim(),
+      books: `
+        <h1>Blossom Corner — Indie Books</h1>
+        <p>Curated fiction, sci-fi, and engineering classics. Same-day delivery inside city limits.</p>
+        <ul>
+          <li>Clean Code — ₹599</li>
+          <li>Designing Data-Intensive Apps — ₹850</li>
+        </ul>
+        <button>Order Book Bundle</button>
+      `.trim()
+    };
+
+    const stage = document.getElementById("stage");
+    const targetContent = document.getElementById("targetContent");
+    const presetSelect = document.getElementById("presetSelect");
+    const agentifyBtn = document.getElementById("agentifyBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const scanStatus = document.getElementById("scanStatus");
+    const jsonOutput = document.getElementById("jsonOutput");
+    const chipRow = document.getElementById("chipRow");
+    const chatBox = document.getElementById("chatBox");
+    const userPrompt = document.getElementById("userPrompt");
+    const sendBtn = document.getElementById("sendBtn");
+    const customHtmlInput = document.getElementById("customHtmlInput");
+    const applyHtmlBtn = document.getElementById("applyHtmlBtn");
+    const modeBadge = document.getElementById("modeBadge");
+
+    // Keys UI
+    const providerSelect = document.getElementById("providerSelect");
+    const geminiKeyGroup = document.getElementById("geminiKeyGroup");
+    const geminiKeyInput = document.getElementById("geminiKeyInput");
+    const otariGroup = document.getElementById("otariGroup");
+    const otariUrlInput = document.getElementById("otariUrlInput");
+    const otariModelInput = document.getElementById("otariModelInput");
+    const otariKeyInput = document.getElementById("otariKeyInput");
+    const saveKeysBtn = document.getElementById("saveKeysBtn");
+    const clearKeysBtn = document.getElementById("clearKeysBtn");
+
+    const pipeNodes = [
+      document.getElementById("node-dom"),
+      document.getElementById("node-extract"),
+      document.getElementById("node-spec"),
+      document.getElementById("node-agent")
+    ];
+
+    let latestAgent = null;
+
+    // --- Tab Switching ---
+    const TAB_IDS = ["chat", "html", "json", "tools", "keys"];
+    function switchTab(target) {
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === target);
+      });
+      TAB_IDS.forEach((t) => {
+        document.getElementById(`tab-${t}`).style.display = t === target ? "flex" : "none";
+      });
+    }
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // --- BYO API Key Persistence ---
+    function loadSettings() {
+      const saved = JSON.parse(localStorage.getItem("page2agent_llm_config") || "{}");
+      providerSelect.value = saved.provider || "local";
+      geminiKeyInput.value = saved.geminiKey || "";
+      otariUrlInput.value = saved.otariUrl || "";
+      otariModelInput.value = saved.otariModel || "gpt-4o-mini";
+      otariKeyInput.value = saved.otariKey || "";
+      toggleProviderFields();
+      updateModeBadge();
+    }
+
+    function toggleProviderFields() {
+      const p = providerSelect.value;
+      geminiKeyGroup.style.display = p === "gemini" ? "flex" : "none";
+      otariGroup.style.display = p === "otari" ? "flex" : "none";
+    }
+
+    function getConfig() {
+      return JSON.parse(localStorage.getItem("page2agent_llm_config") || '{"provider":"local"}');
+    }
+
+    function updateModeBadge() {
+      const cfg = getConfig();
+      let label = "Local Mode";
+      if (cfg.provider === "gemini" && cfg.geminiKey) label = "Gemini Live";
+      if (cfg.provider === "otari" && cfg.otariKey && cfg.otariUrl) label = "Otari Live";
+      modeBadge.innerHTML = `<span class="status-dot"></span>${label}`;
+    }
+
+    providerSelect.addEventListener("change", toggleProviderFields);
+    saveKeysBtn.addEventListener("click", () => {
+      const cfg = {
+        provider: providerSelect.value,
+        geminiKey: geminiKeyInput.value.trim(),
+        otariUrl: otariUrlInput.value.trim(),
+        otariModel: otariModelInput.value.trim() || "gpt-4o-mini",
+        otariKey: otariKeyInput.value.trim()
+      };
+      localStorage.setItem("page2agent_llm_config", JSON.stringify(cfg));
+      updateModeBadge();
+      switchTab("chat");
+      appendMsg("agent", `Settings saved. Active runtime: <strong>${modeBadge.textContent.trim()}</strong>.`);
+    });
+    clearKeysBtn.addEventListener("click", () => {
+      localStorage.removeItem("page2agent_llm_config");
+      loadSettings();
+    });
+    loadSettings();
+
+    // --- Pipeline & Preset Logic ---
+    function resetPipeline() { pipeNodes.forEach((n) => n.classList.remove("active")); }
+    function animatePipeline() {
+      resetPipeline();
+      pipeNodes.forEach((node, i) => setTimeout(() => node.classList.add("active"), i * 240));
+    }
+
+    function loadHtml(html) {
+      targetContent.innerHTML = html;
+      customHtmlInput.value = html;
+      stage.classList.remove("xray-on", "scanning");
+      scanStatus.textContent = "Static HTML · Ready to scan";
+      resetPipeline();
+      latestAgent = null;
+    }
+
+    loadHtml(PRESETS.books);
+    presetSelect.value = "books";
+
+    presetSelect.addEventListener("change", (e) => {
+      const key = e.target.value;
+      if (key === "custom") {
+        switchTab("html");
+      } else {
+        loadHtml(PRESETS[key]);
+      }
+    });
+
+    function runAgentify() {
+      stage.classList.remove("scanning");
+      void stage.offsetWidth;
+      stage.classList.add("scanning", "xray-on");
+      animatePipeline();
+
+      targetContent.querySelectorAll("h1, p, li, table").forEach((el) => el.setAttribute("data-xray", "fact"));
+      targetContent.querySelectorAll("button, form").forEach((el) => el.setAttribute("data-xray", "write"));
+
+      latestAgent = extractPageAgent(targetContent);
+      scanStatus.innerHTML = `<strong style="color:#34d399;">✓ AGENTIFIED</strong> · ${latestAgent.facts.length} facts, ${latestAgent.actions.length} actions`;
+      jsonOutput.textContent = JSON.stringify(latestAgent.network, null, 2);
+
+      chipRow.innerHTML = "";
+      latestAgent.facts.forEach((f) => {
+        chipRow.innerHTML += `<span class="chip read">FACT: ${f.text.slice(0, 30)}${f.text.length > 30 ? "…" : ""}</span>`;
+      });
+      latestAgent.actions.forEach((a) => {
+        chipRow.innerHTML += `<span class="chip write">${a.type.toUpperCase()}: ${a.label}</span>`;
+      });
+
+      appendMsg("agent", `I've transformed <strong>${latestAgent.title}</strong> into an active agent. Ask me about anything on the page, or try triggering <em>${latestAgent.actions[0]?.label || "an action"}</em>.`);
+    }
+
+    agentifyBtn.addEventListener("click", runAgentify);
+
+    applyHtmlBtn.addEventListener("click", () => {
+      const raw = customHtmlInput.value.trim();
+      if (!raw) return;
+      presetSelect.value = "custom";
+      loadHtml(raw);
+      runAgentify();
+      switchTab("chat");
+    });
+
+    // --- Chat & LLM Execution ---
+    function appendMsg(role, html) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.innerHTML = html;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    async function callLLM(question, agent) {
+      const cfg = getConfig();
+      const systemPrompt = agent.network.tools[0].instructions;
+
+      if (cfg.provider === "gemini" && cfg.geminiKey) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: "user", parts: [{ text: question }] }]
+            })
+          }
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || "Gemini API error");
+        return data.candidates?.[0]?.content?.parts?.[0]?.text || "No response from Gemini.";
+      }
+
+      if (cfg.provider === "otari" && cfg.otariKey && cfg.otariUrl) {
+        const res = await fetch(cfg.otariUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${cfg.otariKey}`
+          },
+          body: JSON.stringify({
+            model: cfg.otariModel || "gpt-4o-mini",
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: question }
+            ]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || "Otari/Endpoint error");
+        return data.choices?.[0]?.message?.content || "No response from endpoint.";
+      }
+
+      // Built-in smarter local DOM matcher fallback
+      const qLower = question.toLowerCase();
+
+      // 1. Check write actions first
+      const matchedAction = agent.actions.find((a) =>
+        qLower.includes(a.label.toLowerCase().split(" ")[0])
+      );
+      if (matchedAction) {
+        return `I detected the write action <strong>${matchedAction.label}</strong> (<code>${matchedAction.name}</code>). Because it modifies state, I require your confirmation before executing.`;
+      }
+
+      // 2. If asking about menu / items / books / prices / costs / list, return table OR list items
+      if (/menu|item|book|price|cost|list|available|sell|offer|serve|library/.test(qLower)) {
+        const tableFact = agent.facts.find((f) => f.tag === "table");
+        if (tableFact) {
+          return tableFact.text
+            .split("\n")
+            .map((row) => `• ${row.replace("|", " — ")}`)
+            .join("<br/>");
+        }
+        const listFacts = agent.facts.filter((f) => f.tag === "li");
+        if (listFacts.length > 0) {
+          return listFacts.map((f) => `• ${f.text}`).join("<br/>");
+        }
+      }
+
+      // 3. Stemmed keyword match (prefer body facts over the heading)
+      const words = qLower
+        .split(/\s+/)
+        .filter((w) => w.length > 2)
+        .map((w) => w.replace(/s$/, ""));
+
+      const bodyFacts = agent.facts.filter((f) => f.tag !== "h1");
+      const matchedBody = bodyFacts.filter((f) =>
+        words.some((w) => f.text.toLowerCase().includes(w))
+      );
+
+      if (matchedBody.length > 0) {
+        return matchedBody.slice(0, 4).map((m) => m.text.replace(/\n/g, "<br/>")).join("<br/>");
+      }
+
+      return agent.facts.map((m) => m.text.replace(/\n/g, "<br/>")).join("<br/>");
+    }
+
+    async function sendMessage() {
+      const q = userPrompt.value.trim();
+      if (!q) return;
+      appendMsg("user", q);
+      userPrompt.value = "";
+      if (!latestAgent) {
+        appendMsg("agent", "Click <strong>⚡ Agentify Page</strong> first so I can scan the DOM.");
+        return;
+      }
+
+      const thinking = document.createElement("div");
+      thinking.className = "msg agent";
+      thinking.style.opacity = "0.65";
+      thinking.textContent = "Thinking…";
+      chatBox.appendChild(thinking);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      try {
+        const reply = await callLLM(q, latestAgent);
+        thinking.remove();
+        appendMsg("agent", reply.replace(/\n/g, "<br/>"));
+      } catch (err) {
+        thinking.remove();
+        appendMsg("agent", `<span style="color:#fb7185;">Error:</span> ${err.message}`);
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+    userPrompt.addEventListener("keydown", (e) => { if (e.key === "Enter") sendMessage(); });
+
+    downloadBtn.addEventListener("click", () => {
+      if (!latestAgent) return alert("Click 'Agentify Page' first!");
+      const blob = new Blob([JSON.stringify(latestAgent.network, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "page.network.json";
+      a.click();
+    });
+  </script>
+</body>
+</html>

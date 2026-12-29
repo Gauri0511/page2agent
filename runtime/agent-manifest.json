@@ -1,0 +1,57 @@
+{
+  "manifest_version": "0.3",
+  "id": "page2agent-xray-studio",
+  "name": "page2agent.js — Live DOM-to-Agent X-Ray Studio",
+  "description": "A zero-backend open-source JavaScript library and interactive browser playground that scans any static HTML webpage, extracts structured facts and read/write actions, and transforms it into a conforming open agentic web node.",
+  "author": {
+    "name": "Gouri Tuppad",
+    "github": "https://github.com/Gouri-tuppad/page2agent"
+  },
+  "repository": "https://github.com/Gouri-tuppad/page2agent",
+  "license": "MIT",
+  "entrypoint": "./index.html",
+  "network": "./page2agent.network.json",
+  "runtime": {
+    "type": "browser",
+    "path": "./runtime/",
+    "requires_backend": false
+  },
+  "discovery": {
+    "well_known": "./.well-known/",
+    "cors_enabled": true
+  },
+  "capabilities": {
+    "interactive_ui": true,
+    "byo_llm_key": true,
+    "supported_providers": [
+      "local-dom-matcher",
+      "google-gemini",
+      "mozilla-otari",
+      "openai-compatible"
+    ],
+    "actions": [
+      {
+        "name": "extract_page_agent",
+        "type": "read",
+        "description": "Scans HTML DOM elements (headings, paragraphs, lists, tables, buttons, forms) and generates a conforming .network.json definition."
+      },
+      {
+        "name": "query_page_agent",
+        "type": "read",
+        "description": "Answers natural-language questions grounded strictly in the extracted facts of the target webpage."
+      },
+      {
+        "name": "export_network_spec",
+        "type": "read",
+        "description": "Exports the generated page.network.json specification file for self-hosting."
+      }
+    ]
+  },
+  "tags": [
+    "open-agentic-web",
+    "dom-extractor",
+    "javascript-library",
+    "zero-backend",
+    "agentify"
+  ]
+}
