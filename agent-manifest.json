@@ -17,13 +17,13 @@
       "hocon": "./page2agent.network.json"
     }
   ],
-  "llm_router": {
+ "llm_router": {
     "mode": "byok",
-    "default": "local-dom-matcher",
+    "default": "https://openrouter.ai/api/v1",
     "supported_providers": [
-      "google-gemini",
-      "mozilla-otari",
-      "openai-compatible"
+      "https://openrouter.ai/api/v1",
+      "https://generativelanguage.googleapis.com/v1beta",
+      "mozilla-otari"
     ]
   },
   "peer_policy": {
